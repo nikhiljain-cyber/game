@@ -4,7 +4,7 @@ import { synthesizePBRSetAsync } from './materialLibrary.js';
 const PACK_PREF = 'palcraft_active_gfx_pack';
 
 export const PACK_DEFINITIONS = {
-  hd: { id: 'hd', name: 'HD Graphics Pack', badge: 'HIGH FIDELITY', sizeLabel: '512 px procedural PBR', description: 'Detailed PBR surfaces, 2048px soft shadows, depth of field, bloom, FXAA & lush grass.', materials: ['grass','autumn','dirt','cliff','sand','snow','basalt','ruin'], textureSize: 512, presetKey: 'high', anisotropy: 8 },
+  hd: { id: 'hd', name: 'HD Graphics Pack', badge: 'HIGH FIDELITY', sizeLabel: '512 px procedural PBR', description: 'Detailed PBR surfaces, 2048px soft shadows, bloom, FXAA & lush grass, tuned for a sharp 60 FPS target.', materials: ['grass','autumn','dirt','cliff','sand','snow','basalt','ruin'], textureSize: 512, presetKey: 'high', anisotropy: 8 },
   low:{ id: 'low', name: 'Low Graphics Pack', badge: 'MAX FPS', sizeLabel: '64 px procedural PBR', description: 'Light PBR maps, 512px shadows, sparse grass & depth of field off.', materials: ['grass','autumn','dirt','cliff','sand','snow','basalt','ruin'], textureSize: 64, presetKey: 'low', anisotropy: 1 }
 };
 

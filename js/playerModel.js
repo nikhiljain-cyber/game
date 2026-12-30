@@ -345,7 +345,7 @@ export class PlayerModel {
   _glbAnimationForState(state) {
     const patterns = {
       idle: [/idle/, /stand/, /breath/], walk: [/walk/, /run/, /locomotion/], sprint: [/sprint/, /run/, /locomotion/],
-      jump: [/jump/, /fall/], fall: [/fall/, /jump/], glide: [/glide/, /fall/, /float/], riding: [/ride/, /sit/],
+      jump: [/jump/, /fall/], fall: [/fall/, /jump/], land: [/land/, /landing/], glide: [/glide/, /fall/, /float/], riding: [/ride/, /sit/],
       melee: [/luffypunch/, /swordslash/, /attack/, /melee/, /swing/], mine: [/mine/, /pickaxe/, /dig/],
       chop: [/chop/, /woodcut/, /axe/], spear: [/spearthrust/, /spear/, /thrust/, /lunge/],
       throw: [/throw/, /cast/], shoot: [/riflefire/, /shoot/, /fire/, /recoil/], reload: [/riflereload/, /reload/],
@@ -390,13 +390,14 @@ export class PlayerModel {
   triggerBuild() { this.triggerAction('build', 0.76); }
   triggerHit() { this.triggerAction('hit', 0.30); }
   triggerFaint() { this.triggerAction('faint', 0.9); }
+  triggerLand(impact = 0.5) { this.landImpact = impact; this.triggerAction('land', 0.34); }
   triggerRoll(dur = 0.48) { this.rollDuration = this.rollTimer = dur; this._glbActionRestart = true; }
   getMuzzleWorldPos(out = new THREE.Vector3()) {
     if (this.glbMuzzle) { this.glbMuzzle.updateWorldMatrix(true, false); return this.glbMuzzle.getWorldPosition(out); }
     return this.weaponMount.getWorldPosition(out);
   }
 
-  update(dt, { state = 'idle', speed = 0, isAiming = false, aimPitch = 0, aimYawOffset = 0 } = {}) {
+  update(dt, { state = 'idle', speed = 0, acceleration = 0, turnRate = 0, isAiming = false, aimPitch = 0, aimYawOffset = 0 } = {}) {
     this.time += dt;
     updateScrollingTextures(this.materialList, this.time);
     if (this.recoilAmount > 0) this.recoilAmount = Math.max(0, this.recoilAmount - dt * 5.2);
@@ -413,6 +414,11 @@ export class PlayerModel {
         this._playGLBAnimation(animation, oneShot && (this._glbActionRestart || animation !== this.activeActionName));
         this._glbActionRestart = false;
         this.mixer.update(dt);
+        const locomotionLean = state === 'sprint' ? 0.045 : (state === 'walk' ? 0.018 : 0);
+        const accelerationLean = Math.min(0.045, acceleration * 0.0009);
+        const turnLean = THREE.MathUtils.clamp(-turnRate * 0.013, -0.11, 0.11);
+        this.glbMotionRoot.rotation.x = damp(this.glbMotionRoot.rotation.x, locomotionLean + accelerationLean, 9.0, dt);
+        this.glbMotionRoot.rotation.z = damp(this.glbMotionRoot.rotation.z, turnLean, 11.0, dt);
       } else if (this.glbMotionRoot) {
         // Unrigged replacement GLBs still get a readable game motion pass.
         const moving = state === 'walk' || state === 'sprint';
@@ -424,6 +430,8 @@ export class PlayerModel {
         if (state === 'jump') lean = -0.08;
         if (state === 'fall') lean = 0.12;
         if (state === 'glide') { lean = 0.16; sway = Math.sin(this.time * 1.7) * 0.025; }
+        if (state === 'walk' || state === 'sprint') lean += Math.min(0.05, acceleration * 0.001);
+        sway += THREE.MathUtils.clamp(-turnRate * 0.018, -0.14, 0.14);
         if (this.actionOverlay && this.actionTimer > 0) {
           const progress = 1 - this.actionTimer / Math.max(0.001, this.actionDuration);
           const impact = Math.sin(Math.PI * Math.min(1, progress));
@@ -451,6 +459,8 @@ export class PlayerModel {
             lean += -0.06 * impact; this.weaponMount.rotation.x = action === 'build' ? 0.70 * impact : -0.20 * impact;
           } else if (action === 'hit') {
             lean -= 0.18 * impact; sway += 0.15 * impact;
+          } else if (action === 'land') {
+            lean += 0.14 * impact * (this.landImpact || 0.5); bob -= 0.045 * impact;
           } else if (action === 'faint') {
             lean += 0.55 * progress; sway += 0.10 * impact;
           }

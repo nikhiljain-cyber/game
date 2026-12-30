@@ -10,8 +10,8 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 export const QUALITY_PRESETS = {
   low:    { label: 'Low',    shadowMapSize: 512,  viewRadius: 2, grassDensity: 0.25, bloom: false, fxaa: false, depthOfField: false, resScale: 0.72, fogDensityScale: 1.35 },
   medium: { label: 'Medium', shadowMapSize: 1024, viewRadius: 3, grassDensity: 0.6,  bloom: true,  fxaa: true,  depthOfField: false, resScale: 0.9, fogDensityScale: 1.1 },
-  high:   { label: 'High',   shadowMapSize: 2048, viewRadius: 4, grassDensity: 1.0,  bloom: true,  fxaa: true,  depthOfField: true, dofAperture: 0.00011, dofMaxBlur: 0.0012, resScale: 1.0, fogDensityScale: 1.0 },
-  ultra:  { label: 'Ultra',  shadowMapSize: 4096, viewRadius: 5, grassDensity: 1.35, bloom: true,  fxaa: true,  depthOfField: true, dofAperture: 0.00016, dofMaxBlur: 0.0020, resScale: 1.15, fogDensityScale: 0.88 }
+  high:   { label: 'High',   shadowMapSize: 2048, viewRadius: 4, grassDensity: 1.0,  bloom: true,  fxaa: true,  depthOfField: false, resScale: 0.9, fogDensityScale: 1.0 },
+  ultra:  { label: 'Ultra',  shadowMapSize: 4096, viewRadius: 5, grassDensity: 1.35, bloom: true,  fxaa: true,  depthOfField: false, resScale: 1.0, fogDensityScale: 0.88 }
 };
 
 const BIOME_FOG = {
@@ -57,6 +57,9 @@ const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b
 export class GraphicsPipeline {
   constructor(renderer, scene, camera, options = {}) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
+    // EffectComposer invokes the renderer for several passes. Keep renderer
+    // telemetry for the whole graph and reset it once per presented frame.
+    this.renderer.info.autoReset = false;
     this.getTerrainHeight = options.getTerrainHeight || (() => 10);
     this.worldSize = options.worldSize || 12288;
     this.waterLevel = options.waterLevel ?? 0.0;
@@ -68,7 +71,9 @@ export class GraphicsPipeline {
     this.settings = { ...QUALITY_PRESETS.high };
     this._fogTarget = new THREE.Color(); this._nightFog = new THREE.Color(0x0c1930); this._sunsetFog = new THREE.Color(0xffa970);
     this._tmpColor = new THREE.Color(); this._sunDir = new THREE.Vector3(0.5, 0.7, 0.4).normalize();
+    this._sunWarm = new THREE.Color(0xff9248); this._sunNeutral = new THREE.Color(0xfff4dd); this._moonTint = new THREE.Color(0x9ec5ff);
     this._negSunDir = new THREE.Vector3(); this._sunOffset = new THREE.Vector3();
+    this.lastRenderMs = 0;
 
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.06;
@@ -231,7 +236,7 @@ export class GraphicsPipeline {
       this._dofFocusPoint.set(playerPos.x, playerPos.y + 1.65, playerPos.z);
       this.bokehPass.uniforms.focus.value = Math.max(this.camera.near + 0.1, this.camera.position.distanceTo(this._dofFocusPoint));
     }
-    this.sunLight.color.copy(elev >= -0.05 ? this._tmpColor.setHex(0xfff4dd).lerp(new THREE.Color(0xff9248), sunset * 0.65) : this._tmpColor.setHex(0x9ec5ff));
+    this.sunLight.color.copy(elev >= -0.05 ? this._tmpColor.copy(this._sunNeutral).lerp(this._sunWarm, sunset * 0.65) : this._tmpColor.copy(this._moonTint));
     this.sunLight.intensity = elev >= -0.05 ? (0.65 + Math.max(0, elev) * 1.25) : 0.42;
     this.hemiLight.intensity = 0.34 + dayF * 0.62;
 
@@ -240,6 +245,11 @@ export class GraphicsPipeline {
     this.waterUniforms.uFogColor.value.copy(this.fog.color); this.waterUniforms.uFogDensity.value = this.fog.density;
   }
 
-  render() { this.composer.render(); }
+  render() {
+    const start = performance.now();
+    this.renderer.info.reset();
+    this.composer.render();
+    this.lastRenderMs = performance.now() - start;
+  }
   dispose() { this.heightTex?.dispose(); this.bokehPass?.dispose?.(); this.composer?.dispose(); }
 }

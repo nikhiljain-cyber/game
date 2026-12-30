@@ -206,7 +206,7 @@ export class WorldManager {
     this.resources = [];
     this.activeCenter = { cx: 999999, cz: 999999 };
     this.viewRadius = VIEW_RADIUS;
-    this.chunkBudget = new TimeBudgetQueue(4.0);
+    this.chunkBudget = new TimeBudgetQueue(3.0, 1);
     this.dummy = new THREE.Object3D();
     this.tmpColor = new THREE.Color();
     this.tmpN = new THREE.Vector3();
@@ -406,18 +406,16 @@ export class WorldManager {
           }
         }
       }
-      this.pendingQueue.sort((a, b) => a.d - b.d);
       for (const [k, c] of this.chunks.entries()) {
         if (Math.hypot(c.cx - pcx, c.cz - pcz) > this.viewRadius + 1) { this._disposeChunk(c); this.chunks.delete(k); }
       }
     }
 
     if (immediate) {
-      const top = this.pendingQueue.slice(0, 16);
-      for (const q of top) {
-        const key = `${q.cx},${q.cz}`;
-        if (!this.chunks.has(key)) this.chunks.set(key, this._buildChunk(q.cx, q.cz));
-      }
+      // A teleport or initial boot only builds the center tile synchronously.
+      // The priority queue streams the surrounding ring over later frames.
+      const center = `${pcx},${pcz}`;
+      if (!this.chunks.has(center)) this.chunks.set(center, this._buildChunk(pcx, pcz));
       this.pendingQueue = this.pendingQueue.filter((q) => !this.chunks.has(`${q.cx},${q.cz}`));
     } else {
       this.chunkBudget.processFrame();

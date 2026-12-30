@@ -124,6 +124,7 @@ class PalCraftGame {
     this.player = { pos: new THREE.Vector3(0, 14, 6), vel: new THREE.Vector3(), hitImpulse: new THREE.Vector3(), yaw: Math.PI, hp: 100, maxHp: 100, stamina: 100, maxStamina: 100, speed: 0, grounded: true, gliding: false, hasGlider: true, hasMusket: true, magAmmo: 4, reserveAmmo: 16, reloadTimer: 0, rollTimer: 0, rollCd: 0, iframeTimer: 0, swingTimer: 0, attackCooldown: 0, isAiming: false, state: 'idle', party: [], mountedPal: null, summonedPal: null };
     this._collisionCandidates = [];
     this._threatCandidates = [];
+    this._cameraBeforeShake = new THREE.Vector3(); this._cameraShake = new THREE.Vector3();
     this.companionAI = new BondedCompanionAI(this.scene, {
       buildPalRig,
       getColliders: (x, z, dx, dz, feetY, excludeActor) => this._collectMovementColliders(x, z, dx, dz, feetY, excludeActor),
@@ -230,8 +231,25 @@ class PalCraftGame {
     return out;
   }
 
-  _updateWildPal(wild, dt, playerPos, time) {
+  _updateWildPal(wild, dt, playerPos, time, animate = true) {
     if (!wild.alive) return;
+    if (wild.capturePending) {
+      wild.captureTimer = Math.max(0, wild.captureTimer - dt);
+      wild.rig.root.position.copy(wild.pos);
+      wild.rig.update(dt, time, false, 'capture');
+      if (wild.captureTimer <= 0) {
+        wild.capturePending = false; wild.alive = false; wild.captured = true;
+        this.scene.remove(wild.rig.root); this.lockOn.clear();
+        this.player.party.push({ typeId: wild.def.id, spec: wild.def, level: wild.level, hp: wild.hp, maxHp: wild.maxHp, stage: 1, stars: 1, san: 95, bondXp: 0 });
+        this.paldexMgr.recordCaptured(wild.def.id, wild.level, 1);
+        this.sfx.playCaptureSuccess(wild.pos); this.story.emit('capture', { element: wild.def.element });
+        this.story.emitCreatureTrigger(wild.def.slug || wild.def.id, 'captured', { level: wild.level, element: wild.def.element });
+        this.achievements.emit('capture', { element: wild.def.element }); this.vfx.spawnCaptureFirework(wild.pos);
+        this.ui.showToast(`Captured ${wild.def.name}! Added to your Party.`, 'success');
+      }
+      return;
+    }
+    wild.hitReactTimer = Math.max(0, (wild.hitReactTimer || 0) - dt);
     if (dt > 0) {
       const rand = () => {
         wild.aiSeed = (Math.imul(wild.aiSeed, 1664525) + 1013904223) >>> 0;
@@ -339,7 +357,8 @@ class PalCraftGame {
     const attackClip = ['quadruped', 'serpent'].includes(arch) ? 'attackbite' :
       (['quadruped-heavy', 'golem'].includes(arch) ? 'attackslam' :
         (['avian', 'floating'].includes(arch) ? 'attackcast' : 'attacklunge'));
-    wild.rig.update(dt, time, wild.aiVelocity.lengthSq() > 0.12, wild.aiMode === 'attack' ? attackClip : null);
+    const action = wild.hitReactTimer > 0 ? 'hit' : (wild.aiMode === 'attack' ? attackClip : (wild.aiMode === 'windup' ? 'attacktelegraph' : null));
+    if (animate) wild.rig.update(dt, time, wild.aiVelocity.lengthSq() > 0.12, action);
   }
 
   _seedResourceNodes(seed = 1, saved = []) {
@@ -625,7 +644,7 @@ class PalCraftGame {
   }
 
   _damageTarget(target, baseDamage, { heavy = false, musket = false, sourcePos = this.player.pos, companionAttack = false } = {}) {
-    if (!target?.alive) return;
+    if (!target?.alive || target.capturePending) return;
     const companion = this.player.party[0];
     const bond = getCompanionBond(companion);
     const linkedDamage = companion && !companionAttack ? Math.round(baseDamage * bond.damageMultiplier) : baseDamage;
@@ -638,6 +657,7 @@ class PalCraftGame {
     }
     target.hp = Math.max(0, target.hp - result.finalDmg);
     target.rig.root.position.copy(target.pos);
+    if (target.hp > 0) target.hitReactTimer = 0.26;
     if (!companionAttack) this.companionAI?.command(target);
     target.aiProvoked = true; target.aiAggroTimer = 18; target.aiAttackCooldown = Math.min(target.aiAttackCooldown, 0.28);
     if (!['windup', 'attack', 'recover'].includes(target.aiMode)) target.aiMode = 'chase';
@@ -693,15 +713,8 @@ class PalCraftGame {
       this.ui.showToast(`${target.def.name} broke free. (${Math.round(chance * 100)}% chance)`, 'warn');
       return;
     }
-    target.alive = false; target.captured = true; this.scene.remove(target.rig.root); this.lockOn.clear();
-    this.player.party.push({ typeId: target.def.id, spec: target.def, level: target.level, hp: target.hp, maxHp: target.maxHp, stage: 1, stars: 1, san: 95, bondXp: 0 });
-    this.paldexMgr.recordCaptured(target.def.id, target.level, 1);
-    this.sfx.playCaptureSuccess(target.pos);
-    this.story.emit('capture', { element: target.def.element });
-    this.story.emitCreatureTrigger(target.def.slug || target.def.id, 'captured', { level: target.level, element: target.def.element });
-    this.achievements.emit('capture', { element: target.def.element });
-    this.vfx.spawnCaptureFirework(target.pos);
-    this.ui.showToast(`Captured ${target.def.name}! Added to your Party.`, 'success');
+    target.capturePending = true; target.captureTimer = 0.52; target.aiMode = 'captured';
+    target.aiVelocity.set(0, 0, 0); target.aiAggroTimer = 0; this.lockOn.clear();
   }
 
   _useActiveTool() {
@@ -818,14 +831,15 @@ class PalCraftGame {
 
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
+    const frameStart = performance.now();
     const rawDt = (now - this.lastTime) / 1000; this.lastTime = now;
     const dt = clampFrameDelta(rawDt);
     if (!this.playing) return;
 
     safeRun('frame', () => {
-      const camBeforeShake = this.camera.position.clone();
+      this._cameraBeforeShake.copy(this.camera.position);
       const simDt = this.combat.step(dt);
-      const cameraShake = this.camera.position.clone().sub(camBeforeShake);
+      this._cameraShake.copy(this.camera.position).sub(this._cameraBeforeShake);
       const p = this.player;
       if (p.rollTimer > 0) p.rollTimer -= dt; if (p.iframeTimer > 0) p.iframeTimer -= dt; if (p.rollCd > 0) p.rollCd -= dt;
       if (p.attackCooldown > 0) p.attackCooldown = Math.max(0, p.attackCooldown - dt);
@@ -837,9 +851,15 @@ class PalCraftGame {
       const spr = this.input.shift && len > 0.01 && p.stamina > 2;
       const spd = p.gliding ? 12 : (spr ? 10.5 : 6.5);
       p.stamina = spr ? Math.max(0, p.stamina - 18 * dt) : Math.min(p.maxStamina, p.stamina + 20 * dt);
-      p.vel.x = mx * spd; p.vel.z = mz * spd;
+      const previousVX = p.vel.x, previousVZ = p.vel.z;
+      const desiredVX = mx * spd, desiredVZ = mz * spd;
+      const controlDt = Math.max(simDt, dt * 0.12);
+      const accelRate = len > 0.01 ? (p.grounded ? (spr ? 27 : 22) : 8) : (p.grounded ? 34 : 4.5);
+      const accelBlend = 1 - Math.exp(-accelRate * controlDt);
+      p.vel.x += (desiredVX - p.vel.x) * accelBlend; p.vel.z += (desiredVZ - p.vel.z) * accelBlend;
+      p.acceleration = Math.min(48, Math.hypot(p.vel.x - previousVX, p.vel.z - previousVZ) / Math.max(0.001, dt));
       if (this.input.jump && p.grounded) { p.vel.y = 10.5; p.grounded = false; this.input.jump = 0; }
-      p.vel.y = p.gliding ? Math.max(-2.6, p.vel.y - 6 * dt) : (p.vel.y - 25 * dt);
+      p.vel.y = p.gliding ? Math.max(-2.6, p.vel.y - 6 * simDt) : (p.vel.y - 25 * simDt);
       const moveX = p.vel.x * simDt + p.hitImpulse.x * dt;
       const moveZ = p.vel.z * simDt + p.hitImpulse.z * dt;
       const colliders = this._collectMovementColliders(p.pos.x, p.pos.z, moveX, moveZ, p.pos.y);
@@ -858,8 +878,20 @@ class PalCraftGame {
       p.speed = simDt > 1e-5 ? Math.hypot(resolved.movedX, resolved.movedZ) / simDt : 0;
       if (wasGliding) this.achievements.emit('glide_dist', Math.hypot(p.pos.x - oldX, p.pos.z - oldZ));
       const gy = Math.max(getTerrainHeight(p.pos.x, p.pos.z), p.gliding ? 0.2 : -0.5);
-      if (p.pos.y <= gy) { p.pos.y = gy; p.vel.y = 0; p.grounded = true; if (p.gliding) { p.gliding = false; this.playerModel.setGliderVisible(false); } }
-      if (len > 0.01) p.yaw = Math.atan2(mx, mz);
+      const wasGrounded = p.grounded;
+      if (p.pos.y <= gy) {
+        const impactSpeed = Math.abs(p.vel.y);
+        const landedHard = !wasGrounded && p.vel.y < -3.2;
+        p.pos.y = gy; p.vel.y = 0; p.grounded = true;
+        if (landedHard) this.playerModel.triggerLand(Math.min(1, impactSpeed / 12));
+        if (p.gliding) { p.gliding = false; this.playerModel.setGliderVisible(false); }
+      }
+      if (len > 0.01) {
+        const targetYaw = Math.atan2(mx, mz);
+        const deltaYaw = THREE.MathUtils.euclideanModulo(targetYaw - p.yaw + Math.PI, Math.PI * 2) - Math.PI;
+        const yawStep = deltaYaw * (1 - Math.exp(-dt * (p.grounded ? 15.5 : 7.5)));
+        p.yaw += yawStep; p.turnRate = THREE.MathUtils.clamp(yawStep / Math.max(dt, 0.001), -7.5, 7.5);
+      } else p.turnRate *= Math.exp(-dt * 9.0);
       const actuallyMoving = p.speed > 0.22;
       p.state = p.gliding ? 'glide' : (!p.grounded ? (p.vel.y > 0 ? 'jump' : 'fall') : (spr && actuallyMoving ? 'sprint' : (actuallyMoving ? 'walk' : 'idle')));
 
@@ -873,7 +905,7 @@ class PalCraftGame {
       this.base.update(simDt); this.breeding.update(simDt); this._updateResourceNodes(simDt); this.evolution.update(simDt); this.story.update(dt, now * 0.001);
       for (const wp of this.wildPals) if (wp.alive) {
         if (wp.pos.distanceTo(p.pos) < 34) this.paldexMgr.recordSeen(wp.def.id);
-        stepPalThrottled(wp, simDt, p.pos, (w, wDt) => this._updateWildPal(w, wDt, p.pos, now * 0.001));
+        stepPalThrottled(wp, simDt, p.pos, (w, wDt, animate) => this._updateWildPal(w, wDt, p.pos, now * 0.001, animate));
       }
 
       const inCine = this.bosses.update(simDt, p.pos, this.camera);
@@ -889,14 +921,15 @@ class PalCraftGame {
         const cx = p.pos.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * d, cy = ty + Math.sin(this.camPitch) * d, cz = p.pos.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * d;
         this.camera.position.set(cx, Math.max(cy, getTerrainHeight(cx, cz) + 0.55), cz); this.camera.lookAt(p.pos.x, ty, p.pos.z);
       }
-      this.camera.position.add(cameraShake);
+      this.camera.position.add(this._cameraShake);
 
       this.playerModel.root.position.copy(p.pos); this.playerModel.root.rotation.y = p.yaw;
-      this.playerModel.update(dt, { state: p.state, speed: p.speed, isAiming: p.isAiming || this.isADS, aimPitch: this.camPitch });
+      this.playerModel.update(dt, { state: p.state, speed: p.speed, acceleration: p.acceleration, turnRate: p.turnRate, isAiming: p.isAiming || this.isADS, aimPitch: this.camPitch });
       this.map.update(dt, p.pos, this.camYaw, { bases: this.base.structures.filter((s) => s.type === 'palbox'), wildPals: this.wildPals });
       this.coop.update(dt, p.pos, p.yaw, p.state, p.speed);
       this.graphics.update(dt, p.pos, bm.key, this.timeCycle, true); this.graphics.render();
-      this.perf.update(rawDt, { world: this.terrainWorld, wildPals: this.wildPals, vfx: this.vfx });
+      const renderMs = this.graphics.lastRenderMs;
+      this.perf.update(rawDt, { world: this.terrainWorld, wildPals: this.wildPals, vfx: this.vfx, renderMs, cpuMs: Math.max(0, performance.now() - frameStart - renderMs) });
       this.ui.updateHUD({ player: p, storage: this.base.storage, activeSlot: this.activeSlot });
       if (now - this._lastWorldSave > 15000) { this._lastWorldSave = now; this._saveWorld(); }
     });

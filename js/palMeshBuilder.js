@@ -198,7 +198,13 @@ function buildProceduralRig(palDef, isAlpha = false) {
   root.scale.setScalar(palDef.scale || 1);
   return {
     root, mixer: null, actions: {}, joints, isGLB: false,
+    baseScale: root.scale.x, captureBlend: 0,
     update(dt, time, isMoving = false, actionOverride = null) {
+      const captureTarget = actionOverride === 'capture' ? 1 : 0;
+      this.captureBlend += (captureTarget - this.captureBlend) * Math.min(1, dt * 10);
+      const pulse = actionOverride === 'capture' ? 1 + Math.sin(time * 22) * 0.025 : 1;
+      const captureSquash = this.captureBlend * 0.22;
+      root.scale.set(this.baseScale * pulse, this.baseScale * (1 - captureSquash), this.baseScale * pulse);
       if (this.mixer) {
         const flightArchetype = arch === 'avian' || arch === 'floating';
         const desiredName = actionOverride && this.actions[actionOverride] ? actionOverride : (isMoving && flightArchetype ? 'fly' : (isMoving ? 'walk' : 'idle'));
@@ -216,21 +222,29 @@ function buildProceduralRig(palDef, isAlpha = false) {
         }
         updateScrollingTextures(this.glbMaterials || [], time);
         this.mixer.update(dt);
+        const telegraph = actionOverride === 'attacktelegraph';
+        const hit = actionOverride === 'hit';
+        root.rotation.z = (telegraph ? 0.12 : 0) + (hit ? -0.16 : 0);
         return;
       }
       const f = isMoving ? 10 : 2.8;
       joints.body.position.y = (arch === 'floating' ? 0.25 : 0) + Math.abs(Math.sin(time * f)) * (isMoving ? 0.12 : 0.04);
       const striking = Boolean(actionOverride?.startsWith('attack'));
-      joints.body.rotation.x = striking ? -0.34 * Math.sin(time * 13) : joints.body.rotation.x * 0.82;
-      if (joints.head) joints.head.rotation.x = striking ? 0.22 * Math.sin(time * 13) : joints.head.rotation.x * 0.82;
+      const telegraph = actionOverride === 'attacktelegraph';
+      const hit = actionOverride === 'hit';
+      const capture = actionOverride === 'capture';
+      joints.body.rotation.x = striking && !telegraph ? -0.34 * Math.sin(time * 13) : (telegraph ? -0.2 : (hit ? 0.28 : joints.body.rotation.x * 0.82));
+      if (joints.head) joints.head.rotation.x = striking && !telegraph ? 0.22 * Math.sin(time * 13) : (telegraph ? 0.14 : (hit ? -0.2 : joints.head.rotation.x * 0.82));
       for (let i = 0; i < joints.limbs.length; i++) {
         const limb = joints.limbs[i];
-        limb.rotation.x = striking ? Math.sin(time * 13) * 0.7 * (i % 2 === 0 ? 1 : -1) : (isMoving ? Math.sin(time * f) * 0.48 * (i % 2 === 0 ? 1 : -1) : limb.rotation.x * 0.85);
+        const sign = i % 2 === 0 ? 1 : -1;
+        limb.rotation.x = striking && !telegraph ? Math.sin(time * 13) * 0.7 * sign :
+          (telegraph ? -0.26 * sign : (hit ? 0.22 * sign : (capture ? -0.12 * sign : (isMoving ? Math.sin(time * f) * 0.48 * sign : limb.rotation.x * 0.85))));
       }
       for (let i = 0; i < joints.wings.length; i++) {
         joints.wings[i].rotation.z = (i === 0 ? -1 : 1) * Math.sin(time * (arch === 'avian' ? 9 : 4.5)) * 0.55;
       }
-      if (joints.tail) joints.tail.rotation.y = Math.sin(time * (isMoving ? 9 : 3.8)) * 0.34;
+      if (joints.tail) joints.tail.rotation.y = capture ? Math.sin(time * 15) * 0.55 : Math.sin(time * (isMoving ? 9 : 3.8)) * 0.34;
       if (joints.aura) joints.aura.rotation.y += dt * 1.6;
       updateScrollingTextures(scrollMaterials, time);
     }
@@ -240,6 +254,7 @@ function buildProceduralRig(palDef, isAlpha = false) {
 export function buildPalRig(palDef, { isAlpha = false, scaleOverride = 1.0 } = {}) {
   const rig = buildProceduralRig(palDef, isAlpha);
   rig.root.scale.multiplyScalar(scaleOverride);
+  rig.baseScale = rig.root.scale.x;
   if (palDef.modelPath) loadGLTF(palDef.modelPath).then((gltf) => applyGLTFToRig(rig, gltf));
   return rig;
 }

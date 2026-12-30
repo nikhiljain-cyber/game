@@ -14,15 +14,43 @@ export function clampFrameDelta(rawSeconds) {
 }
 
 export class TimeBudgetQueue {
-  constructor(budgetMs = 4.0) { this.budgetMs = budgetMs; this.tasks = []; }
-  enqueue(priority, fn) { this.tasks.push({ priority, fn }); this.tasks.sort((a, b) => a.priority - b.priority); }
+  constructor(budgetMs = 3.0, maxTasksPerFrame = 1) {
+    this.budgetMs = budgetMs; this.maxTasksPerFrame = maxTasksPerFrame; this.tasks = []; this.sequence = 0;
+  }
+  _before(a, b) { return a.priority < b.priority || (a.priority === b.priority && a.sequence < b.sequence); }
+  _push(task) {
+    let i = this.tasks.length; this.tasks.push(task);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this._before(this.tasks[parent], task)) break;
+      this.tasks[i] = this.tasks[parent]; i = parent;
+    }
+    this.tasks[i] = task;
+  }
+  _pop() {
+    const first = this.tasks[0], last = this.tasks.pop();
+    if (this.tasks.length) {
+      let i = 0;
+      while (true) {
+        const left = i * 2 + 1, right = left + 1;
+        if (left >= this.tasks.length) break;
+        let child = left;
+        if (right < this.tasks.length && this._before(this.tasks[right], this.tasks[left])) child = right;
+        if (this._before(last, this.tasks[child])) break;
+        this.tasks[i] = this.tasks[child]; i = child;
+      }
+      this.tasks[i] = last;
+    }
+    return first;
+  }
+  enqueue(priority, fn) { this._push({ priority, fn, sequence: this.sequence++ }); }
   clear() { this.tasks.length = 0; }
   processFrame() {
     if (!this.tasks.length) return 0;
     const start = performance.now();
     let executed = 0;
-    while (this.tasks.length) {
-      const task = this.tasks.shift();
+    while (this.tasks.length && executed < this.maxTasksPerFrame) {
+      const task = this._pop();
       try { task.fn(); } catch (err) { console.warn('[TimeBudgetQueue]', err); }
       executed++;
       if (performance.now() - start >= this.budgetMs) break;

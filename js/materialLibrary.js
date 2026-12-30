@@ -176,12 +176,13 @@ export class MaterialLibrary {
         .replace('#include <common>', `#include <common>
           uniform sampler2D uGrass,uAutumn,uDirt,uCliff,uSand,uSnow,uBasalt; uniform float uWetness,uWaterLevel;
           varying vec3 vWP,vWN; varying vec4 vBA; varying vec2 vBB;
-          vec3 sampleAT(sampler2D t,vec2 uv){ return mix(texture2D(t,uv).rgb, texture2D(t,uv*0.27+vec2(0.37,0.71)).rgb, 0.34); }
-          vec3 tri(sampler2D t,vec3 p,vec3 n,float s){ vec3 w=pow(abs(n),vec3(4.0)); w/=max(dot(w,vec3(1.0)),1e-4); return texture2D(t,p.yz*s).rgb*w.x+texture2D(t,p.xz*s).rgb*w.y+texture2D(t,p.xy*s).rgb*w.z; }`)
+          vec2 terrainUV(vec2 p){ return p + vec2(sin(p.y*0.31),cos(p.x*0.27))*0.085; }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec3 n=normalize(vWN); float slope=1.0-clamp(n.y,0.0,1.0); float sc=0.062;
           float macroVar=0.88+0.24*sin(vWP.x*0.014)*cos(vWP.z*0.013);
-          vec3 cG=sampleAT(uGrass,vWP.xz*sc), cA=sampleAT(uAutumn,vWP.xz*sc), cD=sampleAT(uDirt,vWP.xz*sc), cS=sampleAT(uSand,vWP.xz*sc), cSn=sampleAT(uSnow,vWP.xz*sc*0.85), cB=sampleAT(uBasalt,vWP.xz*sc*1.1), cC=tri(uCliff,vWP,n,0.045);
+          vec2 uv=terrainUV(vWP.xz*sc);
+          vec3 cG=texture2D(uGrass,uv).rgb, cA=texture2D(uAutumn,uv).rgb, cD=texture2D(uDirt,uv).rgb, cS=texture2D(uSand,uv).rgb, cSn=texture2D(uSnow,uv*0.85).rgb, cB=texture2D(uBasalt,uv*1.1).rgb;
+          vec2 cliffUv=(abs(n.x)>abs(n.y)&&abs(n.x)>abs(n.z))?vWP.yz:((abs(n.z)>abs(n.y))?vWP.xy:vWP.xz); vec3 cC=texture2D(uCliff,cliffUv*0.045).rgb;
           vec3 col=cG*vBA.x+cA*vBA.y+cS*vBA.z+cB*vBA.w+cSn*vBB.x+mix(cS,cD,0.45)*vBB.y;
           col=mix(col,cS,(1.0-smoothstep(1.2,7.0,vWP.y))*0.85);
           col=mix(col,cSn,smoothstep(145.0,205.0,vWP.y)*(1.0-smoothstep(0.42,0.72,slope)));
