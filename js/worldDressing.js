@@ -221,7 +221,7 @@ export class WorldDressing {
     this._buildCoastalVessel();
   }
 
-  installDownloadedAssets(models) {
+  installDownloadedAssets(models, animations = new Map()) {
     if (this.downloadedLandmarksInstalled || !models?.size) return;
     this.downloadedLandmarksInstalled = true;
 
@@ -290,6 +290,69 @@ export class WorldDressing {
         { x: x + 2.2, z: z - 0.98, radius: 0.72, minY: y, maxY: y + 4.0, kind: 'downloaded-ruin-pillar' }
       );
     }
+
+    // A remote low-poly PSX clearing keeps the very different sample art style
+    // contained. The frozen living-room vignette is an environmental mystery,
+    // not a replacement for the game's main fantasy art direction.
+    const psxCamp = new THREE.Group();
+    psxCamp.name = 'Lost summer camp memory';
+    const psxX = 736, psxZ = -1196;
+    const placePSX = (id, dx, dz, yaw = 0, scale = 1, yOffset = 0) => {
+      const object = cloneEnvironmentModel(models, id);
+      if (!object) return null;
+      const x = psxX + dx, z = psxZ + dz;
+      object.position.set(x, this.getY(x, z) + yOffset, z);
+      object.rotation.y = yaw;
+      object.scale.setScalar(scale);
+      psxCamp.add(object);
+      return object;
+    };
+    const playClip = (object, id, clipName) => {
+      const clip = (animations.get(id) || []).find((entry) => entry.name === clipName);
+      if (!object || !clip) return object;
+      let mixer = this.downloadedMixerByRoot?.get(object);
+      if (!mixer) {
+        mixer = new THREE.AnimationMixer(object);
+        (this.downloadedMixerByRoot ||= new Map()).set(object, mixer);
+        (this.downloadedMixers ||= []).push(mixer);
+      }
+      mixer.clipAction(clip).setLoop(THREE.LoopRepeat, Infinity).play();
+      return object;
+    };
+    const addAnimated = (id, clipName, dx, dz, yaw = 0, scale = 1, yOffset = 0) => playClip(placePSX(id, dx, dz, yaw, scale, yOffset), id, clipName);
+    const psxFire = addAnimated('psxFirePit', 'Burn', 0, 0);
+    playClip(psxFire, 'psxFirePit', 'Flicker');
+    placePSX('psxCooler', -2.1, 0.8, 0.25);
+    placePSX('psxFootlocker', 2.1, 1.1, -0.35);
+    addAnimated('psxFlashlight', 'Flicker', -1.95, 0.88, 0.1, 0.72, 0.46);
+    addAnimated('psxTrailSign', 'Swing', -5.0, -2.5, 0.2);
+    addAnimated('psxCounselor', 'Idle', -1.1, 2.4, Math.PI);
+
+    // The suburban sample has furniture, not a building shell. Stage its props
+    // as a compact, impossible living-room fragment beside the campfire.
+    placePSX('houseChair', 9.2, -3.0, Math.PI * 0.5);
+    addAnimated('psxBabysitter', 'SitIdle', 9.2, -3.0, Math.PI * 0.5);
+    addAnimated('houseClock', 'Tick', 12.2, -2.8, 0.15);
+    addAnimated('houseLamp', 'Flicker', 10.1, -5.5, -0.2);
+    const portrait = addAnimated('housePortrait', 'SwingOpen', 13.4, -5.8, 0.2);
+    if (portrait) { portrait.position.y += 0.92; portrait.rotation.x = -0.12; }
+    addAnimated('housePhone', 'Ring', -1.95, 0.88, 0.25, 0.85, 0.46);
+    if (psxFire) {
+      const glow = new THREE.PointLight(0xff6a32, 1.1, 10, 1.9);
+      glow.position.set(psxFire.position.x, psxFire.position.y + 0.9, psxFire.position.z);
+      psxCamp.add(glow);
+    }
+    this.scene.add(psxCamp);
+    this.downloadedPSXCamp = psxCamp;
+    this.staticColliders.push(
+      { x: psxX, z: psxZ, radius: 1.15, minY: this.getY(psxX, psxZ), maxY: this.getY(psxX, psxZ) + 0.7, kind: 'psx-fire-pit' },
+      { x: psxX - 2.1, z: psxZ + 0.8, radius: 0.48, minY: this.getY(psxX - 2.1, psxZ + 0.8), maxY: this.getY(psxX - 2.1, psxZ + 0.8) + 0.55, kind: 'psx-cooler' },
+      { x: psxX + 2.1, z: psxZ + 1.1, radius: 0.58, minY: this.getY(psxX + 2.1, psxZ + 1.1), maxY: this.getY(psxX + 2.1, psxZ + 1.1) + 0.58, kind: 'psx-footlocker' },
+      { x: psxX - 5, z: psxZ - 2.5, radius: 0.32, minY: this.getY(psxX - 5, psxZ - 2.5), maxY: this.getY(psxX - 5, psxZ - 2.5) + 2.1, kind: 'psx-trail-sign' },
+      { x: psxX + 9.2, z: psxZ - 3, radius: 0.38, minY: this.getY(psxX + 9.2, psxZ - 3), maxY: this.getY(psxX + 9.2, psxZ - 3) + 1.1, kind: 'psx-chair' },
+      { x: psxX + 12.2, z: psxZ - 2.8, radius: 0.32, minY: this.getY(psxX + 12.2, psxZ - 2.8), maxY: this.getY(psxX + 12.2, psxZ - 2.8) + 2.2, kind: 'psx-clock' },
+      { x: psxX + 9.2, z: psxZ - 3, radius: 0.4, minY: this.getY(psxX + 9.2, psxZ - 3), maxY: this.getY(psxX + 9.2, psxZ - 3) + 1.85, kind: 'psx-sitter' }
+    );
   }
 
   _buildCoastalVessel() {
@@ -547,5 +610,6 @@ export class WorldDressing {
   update(dt, windStrength = 1.0) {
     this.grassUniforms.uTime.value += dt; this.grassUniforms.uWind.value = windStrength;
     if (this.sailUniforms) this.sailUniforms.uSailTime.value += dt * windStrength;
+    for (const mixer of this.downloadedMixers || []) mixer.update(dt);
   }
 }

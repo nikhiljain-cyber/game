@@ -57,6 +57,10 @@ export class UIManager {
       this.packMgr?.createPackSwitcherUI?.(body);
       this.timeCycle?.createSettingsControl?.(body);
       this.sfx?.createAudioSettingsUI?.(body);
+      const credits = document.createElement('div');
+      credits.style.cssText = 'margin-top:8px;padding:10px 12px;border:1px solid #fff2;border-radius:10px;background:#fff1;color:#cbd5e1;font-size:11px;line-height:1.7';
+      credits.innerHTML = '<b style="color:#f8fafc">Art credits</b><br>PSX Summer Camp — LaboogaDev<br>PSX Suburban House — LaboogaDev<br>World Builder: Free Starter — Natan (VaelNTN)<br>Free Stylized Forest Sample — StyleHex Studio';
+      body.appendChild(credits);
     } else if (this.activeTab === 'inventory') {
       body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px">${Object.entries(this._inv || {}).map(([k,v])=>`<div style="padding:8px 10px;border-radius:9px;background:#fff1;display:flex;justify-content:space-between;font-size:12px"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
     } else {

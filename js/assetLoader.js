@@ -57,8 +57,8 @@ export class AssetLoader {
     const p = new Promise((res) => {
       this.gltfLoader.load(`${this.baseModelPath}/${rel}`, (g) => {
         g.scene.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-        res({ scene: g.scene, isProcedural: false });
-      }, undefined, () => res({ scene: fallbackFn ? fallbackFn() : new THREE.Group(), isProcedural: true }));
+        res({ scene: g.scene, animations: g.animations || [], isProcedural: false });
+      }, undefined, () => res({ scene: fallbackFn ? fallbackFn() : new THREE.Group(), animations: [], isProcedural: true }));
     });
     this.modelCache.set(rel, p); return p;
   }

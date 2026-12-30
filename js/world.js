@@ -229,7 +229,7 @@ export class WorldManager {
     } else if (result.missing.length) {
       console.info('[World] local environment pack is absent or incomplete; procedural chunk props remain active');
     }
-    this.dressing.installDownloadedAssets(result.models);
+    this.dressing.installDownloadedAssets(result.models, result.animations);
     this.staticColliders = [...this.dressing.staticColliders];
     this.colliders = [...this.staticColliders, ...[...this.chunks.values()].flatMap((chunk) => chunk.colliders || [])];
   }

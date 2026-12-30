@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clone as cloneSkinnedObject } from 'three/addons/utils/SkeletonUtils.js';
 import { hardenInstancedMesh } from './engineHardening.js';
 import { createPBRMaterial } from './proceduralMaterials.js';
 
@@ -41,7 +42,19 @@ export const LOCAL_ENVIRONMENT_MODELS = {
   signpost: 'environment/local-assets/world-builder/Signpost.glb',
   chest: 'environment/local-assets/world-builder/Treasure_Chest_Small.glb',
   woodpile: 'environment/local-assets/world-builder/Woodpile.glb',
-  ropeCoil: 'environment/local-assets/world-builder/Rope_Coil.glb'
+  ropeCoil: 'environment/local-assets/world-builder/Rope_Coil.glb',
+  psxCounselor: 'environment/local-assets/psx-summer-camp/SK_Camp_CampCounselor.glb',
+  psxFirePit: 'environment/local-assets/psx-summer-camp/SM_Camp_FirePit.glb',
+  psxFlashlight: 'environment/local-assets/psx-summer-camp/SM_Camp_Flashlight.glb',
+  psxFootlocker: 'environment/local-assets/psx-summer-camp/SM_Camp_Footlocker.glb',
+  psxCooler: 'environment/local-assets/psx-summer-camp/SM_Camp_PicnicCooler.glb',
+  psxTrailSign: 'environment/local-assets/psx-summer-camp/SM_Camp_TrailSign.glb',
+  psxBabysitter: 'environment/local-assets/psx-suburban-house/SK_House_Babysitter.glb',
+  housePhone: 'environment/local-assets/psx-suburban-house/SM_House_CordlessPhone.glb',
+  houseChair: 'environment/local-assets/psx-suburban-house/SM_House_DiningChair.glb',
+  housePortrait: 'environment/local-assets/psx-suburban-house/SM_House_FamilyPortrait.glb',
+  houseLamp: 'environment/local-assets/psx-suburban-house/SM_House_FloorLamp.glb',
+  houseClock: 'environment/local-assets/psx-suburban-house/SM_House_GrandfatherClock.glb'
 };
 
 const WORLD_MODEL_IDS = [
@@ -53,7 +66,9 @@ const WORLD_MODEL_IDS = [
 
 const STATIC_MODEL_IDS = [
   'mountain', 'mountainBridge', 'ruinArch', 'campTent', 'campfire', 'bedroll', 'cookingPot',
-  'crate', 'barrel', 'cart', 'lantern', 'signpost', 'chest', 'woodpile', 'ropeCoil'
+  'crate', 'barrel', 'cart', 'lantern', 'signpost', 'chest', 'woodpile', 'ropeCoil',
+  'psxCounselor', 'psxFirePit', 'psxFlashlight', 'psxFootlocker', 'psxCooler', 'psxTrailSign',
+  'psxBabysitter', 'housePhone', 'houseChair', 'housePortrait', 'houseLamp', 'houseClock'
 ];
 
 export async function loadLocalEnvironmentModels(assetLoader) {
@@ -67,9 +82,11 @@ export async function loadLocalEnvironmentModels(assetLoader) {
   const ids = [...new Set([...WORLD_MODEL_IDS, ...STATIC_MODEL_IDS])];
   const entries = await Promise.all(ids.map(async (id) => {
     const result = await assetLoader.loadModel(LOCAL_ENVIRONMENT_MODELS[id], () => new THREE.Group());
-    return [id, result.isProcedural ? null : result.scene];
+    return [id, result.isProcedural ? null : { scene: result.scene, animations: result.animations || [] }];
   }));
-  const models = new Map(entries.filter(([, scene]) => scene));
+  const loaded = new Map(entries.filter(([, asset]) => asset));
+  const models = new Map([...loaded].map(([id, asset]) => [id, asset.scene]));
+  const animations = new Map([...loaded].map(([id, asset]) => [id, asset.animations]));
 
   const mountain = models.get('mountain');
   if (mountain) {
@@ -78,6 +95,7 @@ export async function loadLocalEnvironmentModels(assetLoader) {
   }
   return {
     models,
+    animations,
     worldReady: WORLD_MODEL_IDS.every((id) => models.has(id)),
     missing: ids.filter((id) => !models.has(id))
   };
@@ -123,7 +141,9 @@ export function makeInstancedAssetGroup(models, batches, { castShadow = true } =
 export function cloneEnvironmentModel(models, id) {
   const source = models.get(id);
   if (!source) return null;
-  const clone = source.clone(true);
+  let isSkinned = false;
+  source.traverse((obj) => { if (obj.isSkinnedMesh) isSkinned = true; });
+  const clone = isSkinned ? cloneSkinnedObject(source) : source.clone(true);
   clone.traverse((obj) => {
     if (obj.isMesh) {
       obj.castShadow = true;

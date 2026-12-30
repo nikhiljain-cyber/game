@@ -30,7 +30,10 @@ asset licenses do not allow redistributing the raw library files. If the files a
 the procedural world remains available.
 
 The runtime uses the embedded-texture GLBs from the World Builder Forest Camp pack, normalized
-GLBs generated from selected Fab/Mountain FBXs, and the supplied mountain-pack GLB (its actual
-mesh content is Bridge01). `tools/convert_local_environment_assets.py` converts an individual
-FBX/GLB to a bottom-centered local GLB; keep generated output inside the ignored local-assets
-directory. The World Builder models are one meter per unit and keep their baked color textures.
+GLBs generated from selected Fab/Mountain FBXs, the supplied mountain-pack GLB (its actual mesh
+content is Bridge01), and the PSX Summer Camp / Suburban House free samples. The PSX props and
+two animated characters are staged together in a remote clearing as a deliberate retro-memory
+vignette; the Suburban House sample contains furniture and a character, but no building shell.
+`tools/convert_local_environment_assets.py` converts an individual FBX/GLB to a bottom-centered
+local GLB; keep generated output inside the ignored local-assets directory. Their credits appear
+in the in-game Settings tab.
