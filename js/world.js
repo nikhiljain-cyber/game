@@ -4,6 +4,7 @@ import { MaterialLibrary } from './materialLibrary.js';
 import { WorldDressing } from './worldDressing.js';
 import { TimeBudgetQueue, hardenInstancedMesh } from './engineHardening.js';
 import { createPBRMaterial } from './proceduralMaterials.js';
+import { loadLocalEnvironmentModels, makeInstancedAssetGroup } from './localEnvironmentAssets.js';
 
 export const WORLD_SIZE = 12288;
 export const WORLD_HALF_SIZE = WORLD_SIZE / 2;
@@ -60,6 +61,7 @@ const noiseElev = new SimplexNoise2D(4242), noiseMoist = new SimplexNoise2D(9001
 const noiseTemp = new SimplexNoise2D(7717), noiseDetail = new SimplexNoise2D(31415);
 const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash2D = (x, z, k) => { let n = (Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(k, 1442695041)) >>> 0; n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const hasForestDetails = (biomeKey) => ['meadow', 'autumn', 'tundra'].includes(biomeKey);
 
 export function getTerrainHeight(x, z) {
   const r = Math.hypot(x, z);
@@ -213,6 +215,32 @@ export class WorldManager {
 
     this._buildLODPrototypes();
     this.updateChunks(new THREE.Vector3(0, 14, 0), true);
+    this.environmentModels = null;
+    this.environmentAssetsReady = false;
+    this._loadDownloadedEnvironment().catch((error) => console.warn('[World] local environment assets could not be initialized', error));
+  }
+
+  async _loadDownloadedEnvironment() {
+    const result = await loadLocalEnvironmentModels(this.assets);
+    this.environmentModels = result.models;
+    if (result.worldReady) {
+      this.environmentAssetsReady = true;
+      for (const chunk of this.chunks.values()) this._syncDownloadedChunk(chunk);
+    } else if (result.missing.length) {
+      console.info('[World] local environment pack is absent or incomplete; procedural chunk props remain active');
+    }
+    this.dressing.installDownloadedAssets(result.models);
+    this.staticColliders = [...this.dressing.staticColliders];
+    this.colliders = [...this.staticColliders, ...[...this.chunks.values()].flatMap((chunk) => chunk.colliders || [])];
+  }
+
+  _syncDownloadedChunk(chunk) {
+    if (!this.environmentAssetsReady || !chunk?.downloadedWorldGroup) return;
+    if (!chunk.downloadedWorldGroup.children.length) {
+      chunk.downloadedWorldGroup.add(makeInstancedAssetGroup(this.environmentModels, chunk.worldAssetBatches));
+    }
+    chunk.proceduralWorldGroup.visible = false;
+    chunk.downloadedWorldGroup.visible = true;
   }
 
   _buildLODPrototypes() {
@@ -316,6 +344,9 @@ export class WorldManager {
     }
 
     const lod0 = new THREE.Group(), lod1 = new THREE.Group(), lod2 = new THREE.Group();
+    const proceduralWorldGroup = new THREE.Group();
+    const downloadedWorldGroup = new THREE.Group();
+    downloadedWorldGroup.visible = false;
     const mkInst = (items, g, m, shadow = true, tint = null) => {
       if (!items.length) return null;
       const im = new THREE.InstancedMesh(g, m, items.length);
@@ -333,9 +364,9 @@ export class WorldManager {
 
     const addLOD = (items, a, isTree, tint) => {
       if (!items.length) return;
-      const m0 = mkInst(items, a.lod0, a.mat0, true, tint); if (m0) lod0.add(m0);
+      const m0 = mkInst(items, a.lod0, a.mat0, true, tint); if (m0) proceduralWorldGroup.add(m0);
       if (isTree) {
-        const t0 = mkInst(items, this.lodAssets.trunk.geo, this.lodAssets.trunk.mat, true); if (t0) lod0.add(t0);
+        const t0 = mkInst(items, this.lodAssets.trunk.geo, this.lodAssets.trunk.mat, true); if (t0) proceduralWorldGroup.add(t0);
         const t1 = mkInst(items, this.lodAssets.trunk.geo, this.lodAssets.trunk.mat, false); if (t1) lod1.add(t1);
       }
       if (a.lod1) { const m1 = mkInst(items, a.lod1, a.mat0, false, tint); if (m1) lod1.add(m1); }
@@ -348,9 +379,41 @@ export class WorldManager {
     addLOD(lists.shrub, this.lodAssets.shrub, false, 0x4aa84d);
     addLOD(lists.pillar, this.lodAssets.pillar, false, 0xc2c6cc);
 
+    const worldAssetBatches = {};
+    const addVariants = (items, variants, seed) => {
+      items.forEach((item, index) => {
+        const variant = Math.min(variants.length - 1, Math.floor(hash2D(cx, cz, seed + index) * variants.length));
+        const id = variants[variant];
+        (worldAssetBatches[id] ||= []).push(item);
+      });
+    };
+    addVariants(lists.pine, ['pineTall', 'pineSmall', 'fabFir', 'mountainTree'], 1100);
+    addVariants(lists.autumn, ['oakBig', 'oakRound', 'fabWillow'], 1200);
+    addVariants(lists.rock, ['rockLarge', 'rockFlat', 'rockTall', 'fabRock', 'mountainRock'], 1300);
+    addVariants(lists.shrub, ['bushWide', 'bushRound', 'bushBerry', 'fabBush'], 1400);
+    addVariants(lists.pillar, ['ruinPillar'], 1450);
+    if (hasForestDetails(getDominantBiome(mx, mz).key)) {
+      const detailCount = 2 + Math.floor(hash2D(cx, cz, 1500) * 3);
+      for (let i = 0; i < detailCount; i++) {
+        const wx = sx + 14 + hash2D(cx, cz, 1510 + i) * (CHUNK_SIZE - 28);
+        const wz = sz + 14 + hash2D(cx, cz, 1610 + i) * (CHUNK_SIZE - 28);
+        const wy = getTerrainHeight(wx, wz);
+        if (wy < 2.0 || getTerrainNormal(wx, wz, this.tmpN).y < 0.89) continue;
+        const detailRoll = hash2D(cx, cz, 1810 + i);
+        const id = detailRoll > 0.78 ? 'stump' : (detailRoll > 0.49 ? 'mushroomRed' : (detailRoll > 0.25 ? 'mushroomsBrown' : 'fabMushroom'));
+        (worldAssetBatches[id] ||= []).push({ x: wx, y: wy, z: wz, rot: hash2D(cx, cz, 1910 + i) * 6.28, sc: 0.72 + hash2D(cx, cz, 2010 + i) * 0.48 });
+      }
+      if (hash2D(cx, cz, 2110) > 0.73) {
+        const wx = sx + 20 + hash2D(cx, cz, 2120) * (CHUNK_SIZE - 40);
+        const wz = sz + 20 + hash2D(cx, cz, 2130) * (CHUNK_SIZE - 40);
+        const wy = getTerrainHeight(wx, wz);
+        if (wy > 2.0) (worldAssetBatches.fabFallenTree ||= []).push({ x: wx, y: wy, z: wz, rot: hash2D(cx, cz, 2140) * 6.28, sc: 0.82 + hash2D(cx, cz, 2150) * 0.42 });
+      }
+    }
+
     const domBiome = getDominantBiome(mx, mz).key;
     const dressingGroup = this.dressing.dressChunk(cx, cz, CHUNK_SIZE, domBiome);
-    lod0.add(dressingGroup);
+    lod0.add(proceduralWorldGroup, downloadedWorldGroup, dressingGroup);
 
     const worldColliders = [];
     const appendBodies = (items, radius, height, kind, bottomOffset = 0) => {
@@ -363,13 +426,17 @@ export class WorldManager {
     appendBodies(lists.autumn, 0.62, 4.2, 'tree');
     appendBodies(lists.rock, 1.9, 3.2, 'rock', -0.25);
     appendBodies(lists.pillar, 1.0, 9.5, 'ruin-pillar');
+    for (const stump of worldAssetBatches.stump || []) worldColliders.push({ x: stump.x, z: stump.z, radius: 0.48 * stump.sc, minY: stump.y, maxY: stump.y + 1.1 * stump.sc, kind: 'tree-stump' });
+    for (const log of worldAssetBatches.fabFallenTree || []) worldColliders.push({ x: log.x, z: log.z, radius: 1.7 * log.sc, minY: log.y, maxY: log.y + 0.82 * log.sc, kind: 'fallen-tree' });
     const dressingColliders = dressingGroup.userData.collisionColliders || [];
     const colliders = [...worldColliders, ...dressingColliders];
     this.colliders.push(...colliders);
 
     group.add(lod0, lod1, lod2);
     this.scene.add(group);
-    return { cx, cz, centerX: mx, centerZ: mz, group, geo, lod0, lod1, lod2, dressingGroup, worldColliders, dressingColliders, colliders };
+    const chunk = { cx, cz, centerX: mx, centerZ: mz, group, geo, lod0, lod1, lod2, proceduralWorldGroup, downloadedWorldGroup, worldAssetBatches, dressingGroup, worldColliders, dressingColliders, colliders };
+    this._syncDownloadedChunk(chunk);
+    return chunk;
   }
 
   _disposeChunk(chunk) {

@@ -14,3 +14,7 @@ __pycache__/
 
 # Blender authoring backups are not required by the runtime
 public/models/authoring/
+
+# Locally licensed/downloaded environment packs are resolved by the game at runtime,
+# but their source GLBs are not redistributed from this repository.
+public/models/environment/local-assets/

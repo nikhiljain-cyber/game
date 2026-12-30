@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hardenInstancedMesh, instanceRepeatedMeshes } from './engineHardening.js';
+import { cloneEnvironmentModel } from './localEnvironmentAssets.js';
 
 function hash(x, z, k) {
   let n = (Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(k, 1442695041)) >>> 0;
@@ -218,6 +219,77 @@ export class WorldDressing {
     this.staticColliders.push({ x: 2350, z: 2100, radius: 14, minY: dc.position.y - 8, maxY: dc.position.y + 74, kind: 'colossus' });
 
     this._buildCoastalVessel();
+  }
+
+  installDownloadedAssets(models) {
+    if (this.downloadedLandmarksInstalled || !models?.size) return;
+    this.downloadedLandmarksInstalled = true;
+
+    // A compact authored campsite makes the starter meadow use the downloaded
+    // forest pack immediately. Every prop is a shared GLB prototype instance.
+    const camp = new THREE.Group();
+    camp.name = 'Downloaded forest camp';
+    const campX = -42, campZ = 30;
+    const place = (id, dx, dz, yaw = 0, scale = 1) => {
+      const object = cloneEnvironmentModel(models, id);
+      if (!object) return null;
+      const x = campX + dx, z = campZ + dz;
+      object.position.set(x, this.getY(x, z), z);
+      object.rotation.y = yaw;
+      object.scale.setScalar(scale);
+      camp.add(object);
+      return object;
+    };
+    place('campTent', -4.0, -1.6, -0.18, 1.25);
+    const fire = place('campfire', 1.0, 0.2, 0.0, 1.0);
+    place('cookingPot', 1.25, 1.65, 0.4, 0.8);
+    place('bedroll', -5.4, 2.1, 0.85, 1.0);
+    place('crate', 4.2, -2.3, -0.2, 0.92);
+    place('crate', 5.3, -2.8, 0.35, 0.78);
+    place('barrel', 6.2, 0.5, 0.4, 0.85);
+    place('cart', 8.1, 3.2, -0.35, 1.0);
+    place('lantern', -7.0, -5.5, 0.0, 1.05);
+    place('signpost', -0.5, -8.4, 0.15, 0.95);
+    place('chest', 3.0, 3.4, -0.25, 0.9);
+    place('woodpile', -5.5, -3.4, 0.5, 0.9);
+    place('ropeCoil', 7.1, -2.0, 0.2, 0.85);
+    place('mountainBridge', -13.0, 3.2, Math.PI * 0.5, 0.95);
+    if (fire) {
+      const glow = new THREE.PointLight(0xff913f, 1.35, 12, 1.8);
+      glow.position.set(fire.position.x, fire.position.y + 0.7, fire.position.z);
+      camp.add(glow);
+    }
+    this.scene.add(camp);
+    this.downloadedCamp = camp;
+    this.staticColliders.push(
+      { x: campX - 4, z: campZ - 1.6, radius: 1.9, minY: this.getY(campX - 4, campZ - 1.6), maxY: this.getY(campX - 4, campZ - 1.6) + 2.7, kind: 'camp-tent' },
+      { x: campX + 8.1, z: campZ + 3.2, radius: 1.4, minY: this.getY(campX + 8.1, campZ + 3.2), maxY: this.getY(campX + 8.1, campZ + 3.2) + 2.2, kind: 'camp-cart' },
+      { x: campX + 4.7, z: campZ - 2.5, radius: 0.95, minY: this.getY(campX + 4.7, campZ - 2.5), maxY: this.getY(campX + 4.7, campZ - 2.5) + 1.2, kind: 'camp-crates' },
+      { x: campX + 6.2, z: campZ + 0.5, radius: 0.75, minY: this.getY(campX + 6.2, campZ + 0.5), maxY: this.getY(campX + 6.2, campZ + 0.5) + 1.5, kind: 'camp-barrel' }
+    );
+
+    const mountain = cloneEnvironmentModel(models, 'mountain');
+    if (mountain) {
+      const x = -3030, z = -2920, y = this.getY(x, z) - 0.5;
+      mountain.position.set(x, y, z);
+      mountain.scale.setScalar(1.0);
+      this.scene.add(mountain);
+      this.downloadedMountain = mountain;
+      this.staticColliders.push({ x, z, radius: 126, minY: y - 1, maxY: y + 152, kind: 'downloaded-mountain' });
+    }
+
+    const ruinArch = cloneEnvironmentModel(models, 'ruinArch');
+    if (ruinArch) {
+      const x = 4750, z = -140, y = this.getY(x, z) - 0.1;
+      ruinArch.position.set(x, y, z);
+      ruinArch.rotation.y = 0.42;
+      this.scene.add(ruinArch);
+      this.downloadedRuinArch = ruinArch;
+      this.staticColliders.push(
+        { x: x - 2.2, z: z + 0.98, radius: 0.72, minY: y, maxY: y + 4.0, kind: 'downloaded-ruin-pillar' },
+        { x: x + 2.2, z: z - 0.98, radius: 0.72, minY: y, maxY: y + 4.0, kind: 'downloaded-ruin-pillar' }
+      );
+    }
   }
 
   _buildCoastalVessel() {

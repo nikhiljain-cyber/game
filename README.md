@@ -21,3 +21,16 @@ repack the textures into the active public model files. Blender must be installe
 
 The generated clips include idle, walk, sprint, mining, chopping, melee, spear thrust, rifle fire,
 reload, gathering, throwing, interaction, building, roll, jump, fall, glide, riding, hit, and faint.
+
+## Local environment packs
+
+The game can use the downloaded Forest Camp, Fab low-poly forest, and Mountain assets from
+`public/models/environment/local-assets/`. This directory is gitignored because the source
+asset licenses do not allow redistributing the raw library files. If the files are missing,
+the procedural world remains available.
+
+The runtime uses the embedded-texture GLBs from the World Builder Forest Camp pack, normalized
+GLBs generated from selected Fab/Mountain FBXs, and the supplied mountain-pack GLB (its actual
+mesh content is Bridge01). `tools/convert_local_environment_assets.py` converts an individual
+FBX/GLB to a bottom-centered local GLB; keep generated output inside the ignored local-assets
+directory. The World Builder models are one meter per unit and keep their baked color textures.
