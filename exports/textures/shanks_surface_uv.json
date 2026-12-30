@@ -1,0 +1,13 @@
+{
+  "source": "concepts/shanks_portrait_reference.png",
+  "texture_size": [
+    1300,
+    2048
+  ],
+  "alpha_bounds_top_left": [
+    0.049281314168377825,
+    0.03257328990228013,
+    0.9507186858316222,
+    0.9680781758957655
+  ]
+}

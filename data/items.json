@@ -1,0 +1,49 @@
+{
+  "items": [
+    { "id": "ember_shard",   "name": "Ember Shard",   "category": "catalyst_t2", "element": "Fire",     "rarity": "uncommon", "desc": "Stage 2 Fire evolution catalyst." },
+    { "id": "tide_pearl",    "name": "Tide Pearl",    "category": "catalyst_t2", "element": "Water",    "rarity": "uncommon", "desc": "Stage 2 Water evolution catalyst." },
+    { "id": "volt_cell",     "name": "Volt Cell",     "category": "catalyst_t2", "element": "Electric", "rarity": "uncommon", "desc": "Stage 2 Electric evolution catalyst." },
+    { "id": "frost_crystal", "name": "Frost Crystal", "category": "catalyst_t2", "element": "Ice",      "rarity": "uncommon", "desc": "Stage 2 Ice evolution catalyst." },
+    { "id": "terra_core",    "name": "Terra Core",    "category": "catalyst_t2", "element": "Ground",   "rarity": "uncommon", "desc": "Stage 2 Ground evolution catalyst." },
+    { "id": "gale_seed",     "name": "Gale Seed",     "category": "catalyst_t2", "element": "Grass",    "rarity": "uncommon", "desc": "Stage 2 Grass evolution catalyst." },
+    { "id": "void_fragment", "name": "Void Fragment", "category": "catalyst_t2", "element": "Dark",     "rarity": "uncommon", "desc": "Stage 2 Dark evolution catalyst." },
+    { "id": "draco_scale",   "name": "Draco Scale",   "category": "catalyst_t2", "element": "Dragon",   "rarity": "rare",     "desc": "Stage 2 Dragon evolution catalyst." },
+    { "id": "primal_dew",    "name": "Primal Dew",    "category": "catalyst_t2", "element": "Neutral",  "rarity": "uncommon", "desc": "Stage 2 Neutral evolution catalyst." },
+    { "id": "pure_fire_essence",     "name": "Pure Fire Essence",     "category": "catalyst_t3", "element": "Fire",     "rarity": "epic",      "desc": "Stage 3 Fire apex essence." },
+    { "id": "pure_water_essence",    "name": "Pure Water Essence",    "category": "catalyst_t3", "element": "Water",    "rarity": "epic",      "desc": "Stage 3 Water apex essence." },
+    { "id": "pure_electric_essence", "name": "Pure Electric Essence", "category": "catalyst_t3", "element": "Electric", "rarity": "epic",      "desc": "Stage 3 Electric apex essence." },
+    { "id": "pure_ice_essence",      "name": "Pure Ice Essence",      "category": "catalyst_t3", "element": "Ice",      "rarity": "epic",      "desc": "Stage 3 Ice apex essence." },
+    { "id": "pure_ground_essence",   "name": "Pure Ground Essence",   "category": "catalyst_t3", "element": "Ground",   "rarity": "epic",      "desc": "Stage 3 Ground apex essence." },
+    { "id": "pure_grass_essence",    "name": "Pure Grass Essence",    "category": "catalyst_t3", "element": "Grass",    "rarity": "epic",      "desc": "Stage 3 Grass apex essence." },
+    { "id": "pure_dark_essence",     "name": "Pure Dark Essence",     "category": "catalyst_t3", "element": "Dark",     "rarity": "epic",      "desc": "Stage 3 Dark apex essence." },
+    { "id": "pure_dragon_essence",   "name": "Pure Dragon Essence",   "category": "catalyst_t3", "element": "Dragon",   "rarity": "legendary", "desc": "Stage 3 Dragon apex essence." },
+    { "id": "pure_neutral_essence",  "name": "Pure Neutral Essence",  "category": "catalyst_t3", "element": "Neutral",  "rarity": "epic",      "desc": "Stage 3 Neutral apex essence." },
+    { "id": "alpha_crest", "name": "Alpha Crest", "category": "catalyst_boss", "element": "Neutral", "rarity": "legendary", "desc": "Dropped by Field Alphas & Tower Rulers." }
+  ],
+  "dropTables": {
+    "wildByElement": {
+      "Fire":     [{ "itemId": "ember_shard",   "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_fire_essence",     "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Water":    [{ "itemId": "tide_pearl",    "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_water_essence",    "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Electric": [{ "itemId": "volt_cell",     "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_electric_essence", "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Ice":      [{ "itemId": "frost_crystal", "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_ice_essence",      "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Ground":   [{ "itemId": "terra_core",    "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_ground_essence",   "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Grass":    [{ "itemId": "gale_seed",     "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_grass_essence",    "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Dark":     [{ "itemId": "void_fragment", "chance": 0.48, "qty": [1, 2] }, { "itemId": "pure_dark_essence",     "chance": 0.06, "minTier": 5, "qty": [1, 1] }],
+      "Dragon":   [{ "itemId": "draco_scale",   "chance": 0.42, "qty": [1, 2] }, { "itemId": "pure_dragon_essence",   "chance": 0.08, "minTier": 5, "qty": [1, 1] }],
+      "Neutral":  [{ "itemId": "primal_dew",    "chance": 0.50, "qty": [1, 2] }, { "itemId": "pure_neutral_essence",  "chance": 0.06, "minTier": 5, "qty": [1, 1] }]
+    },
+    "alphaBoss": { "guaranteed": [{ "itemId": "alpha_crest", "qty": [1, 2] }], "elementalShard": { "qty": [3, 5] }, "pureEssenceChance": 0.55 },
+    "towerBoss": { "guaranteed": [{ "itemId": "alpha_crest", "qty": [3, 4] }], "pureEssenceQty": [2, 3] }
+  },
+  "workbenchRecipes": [
+    { "id": "craft_pure_fire",     "output": "pure_fire_essence",     "qty": 1, "tier": 2, "cost": { "ember_shard": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_water",    "output": "pure_water_essence",    "qty": 1, "tier": 2, "cost": { "tide_pearl": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_electric", "output": "pure_electric_essence", "qty": 1, "tier": 2, "cost": { "volt_cell": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_ice",      "output": "pure_ice_essence",      "qty": 1, "tier": 2, "cost": { "frost_crystal": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_ground",   "output": "pure_ground_essence",   "qty": 1, "tier": 2, "cost": { "terra_core": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_grass",    "output": "pure_grass_essence",    "qty": 1, "tier": 2, "cost": { "gale_seed": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_dark",     "output": "pure_dark_essence",     "qty": 1, "tier": 2, "cost": { "void_fragment": 3, "paldium": 2, "ore": 2 } },
+    { "id": "craft_pure_dragon",   "output": "pure_dragon_essence",   "qty": 1, "tier": 2, "cost": { "draco_scale": 4, "paldium": 4, "rare_crystal": 1 } },
+    { "id": "craft_pure_neutral",  "output": "pure_neutral_essence",  "qty": 1, "tier": 2, "cost": { "primal_dew": 3, "paldium": 2, "ore": 2 } }
+  ]
+}

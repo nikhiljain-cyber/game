@@ -1,0 +1,26 @@
+{
+  "name": "palcraft-3d",
+  "private": true,
+  "version": "2.5.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "adapt:heroes": "python3 scripts/adaptHeroModels.py",
+    "validate:pals": "node scripts/validatePals.js",
+    "validate:pals:fix": "node scripts/validatePals.js --fix",
+    "migrate:evolutions": "node scripts/migrateEvolutions.js",
+    "test:smoke": "node scripts/smokeTest.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true,
+    "fsevents@2.3.3": true
+  }
+}

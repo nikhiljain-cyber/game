@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>PalCraft 3D — Full Open-World RPG</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060a12; color: #f4f7fb;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none; -webkit-user-select: none;
+    }
+    #game-canvas-container { position: fixed; inset: 0; z-index: 1; }
+    #game-canvas-container canvas { display: block; width: 100%; height: 100%; }
+
+    #hud-crosshair {
+      position: fixed; top: 50%; left: 50%; width: 26px; height: 26px;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 15;
+    }
+    #hud-crosshair .dot {
+      position: absolute; top: 50%; left: 50%; width: 4px; height: 4px;
+      border-radius: 50%; background: #ffffff; transform: translate(-50%, -50%);
+      box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+    }
+    #hud-crosshair .ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.4); transform: scale(0.75);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    #hud-crosshair.aim .ring { transform: scale(1.25); border-color: #38bdf8; }
+    #hud-crosshair.ads .ring { transform: scale(0.6); border-color: #34d399; border-width: 2px; }
+    #hud-crosshair.target .dot { background: #f87171; transform: translate(-50%, -50%) scale(1.4); }
+
+    #hud-reload-wrap {
+      position: fixed; top: calc(50% + 22px); left: 50%; transform: translateX(-50%);
+      width: 72px; text-align: center; pointer-events: none; z-index: 15; display: none;
+    }
+    #hud-reload-bar {
+      width: 100%; height: 5px; border-radius: 999px; background: rgba(0,0,0,0.65);
+      overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+    }
+    #hud-reload-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fbbf24, #34d399); }
+    #hud-reload-txt { font-size: 9.5px; font-weight: 800; color: #fde68a; margin-top: 2px; }
+
+    #cmd-wheel-overlay {
+      position: fixed; inset: 0; z-index: 35; display: none;
+      align-items: center; justify-content: center; background: rgba(8, 14, 22, 0.35);
+      pointer-events: none;
+    }
+    .cmd-wheel-box { display: flex; gap: 16px; pointer-events: auto; }
+    .cmd-wheel-btn {
+      padding: 16px 20px; border-radius: 16px; font-size: 13px; font-weight: 800;
+      color: #fff; background: rgba(13, 20, 32, 0.92); border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer; transition: transform 0.12s ease;
+    }
+    .cmd-wheel-btn:hover { transform: scale(1.06); }
+    .cmd-wheel-btn.atk { border-color: #f87171; color: #fecaca; }
+    .cmd-wheel-btn.grd { border-color: #34d399; color: #a7f3d0; }
+
+    kbd {
+      display: inline-block; padding: 1px 5px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 4px; color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-canvas-container"></div>
+  <div id="hud-crosshair"><span class="dot"></span><span class="ring"></span></div>
+  <div id="hud-reload-wrap">
+    <div id="hud-reload-bar"><div id="hud-reload-fill"></div></div>
+    <div id="hud-reload-txt">RELOADING</div>
+  </div>
+  <div id="cmd-wheel-overlay">
+    <div class="cmd-wheel-box">
+      <button class="cmd-wheel-btn atk" id="cmd-btn-atk">[1] / [X] Attack Target</button>
+      <button class="cmd-wheel-btn grd" id="cmd-btn-grd">[2] / [C] Follow / Guard</button>
+    </div>
+  </div>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

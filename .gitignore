@@ -1,0 +1,16 @@
+# Local dependencies and generated output
+node_modules/
+.venv/
+dist/
+work/
+raw/
+
+# Local authoring files and operating-system metadata
+*.blend
+*.blend1
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Blender authoring backups are not required by the runtime
+public/models/authoring/
